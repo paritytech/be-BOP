@@ -67,9 +67,11 @@
 				amount={payment.price.amount}
 				currency={payment.price.currency}
 			/>
-			- {payment.status === 'pending' && payment.awaitingConfirmation
-				? t('order.paymentStatus.awaitingConfirmation')
-				: t(`order.paymentStatus.${payment.status}`)}
+			{#if payment.status !== 'pending' || !payment.awaitingConfirmation || payment.method !== 'polkadot-pay'}
+				- {payment.status === 'pending' && payment.awaitingConfirmation
+					? t('order.paymentStatus.awaitingConfirmation')
+					: t(`order.paymentStatus.${payment.status}`)}
+			{/if}
 		</span>
 	</summary>
 

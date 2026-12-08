@@ -173,9 +173,8 @@ export interface OrderPayment {
 
 	lastStatusNotified?: OrderPaymentStatus;
 	/**
-	 * Onchain bitcoin only: a full-amount TX has been detected but is not yet confirmed
-	 * to the required threshold. Keeps the order from expiring while funds are in flight
-	 * and lets the buyer see "received, awaiting confirmation".
+	 * The processor has seen a payment that isn't ready to mark paid. Keeps the order
+	 * from expiring while funds are in flight and lets the buyer see payment progress.
 	 */
 	awaitingConfirmation?: boolean;
 	/**

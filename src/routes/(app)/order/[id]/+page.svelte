@@ -43,6 +43,12 @@
 					(payment) => payment.id === data.paymentReturn && payment.status === 'pending'
 			  )?.id
 			: undefined;
+	$: polkadotPayInProgress = data.order.payments.some(
+		(payment) =>
+			payment.method === 'polkadot-pay' &&
+			payment.status === 'pending' &&
+			payment.awaitingConfirmation
+	);
 
 	onMount(() => {
 		const interval = setInterval(() => {
@@ -54,7 +60,7 @@
 
 			if (data.order.status === 'pending') {
 				count++;
-				if (confirmingPaymentId || count % 4 === 0) {
+				if (confirmingPaymentId || polkadotPayInProgress || count % 4 === 0) {
 					invalidate(UrlDependency.Order);
 				}
 			}
@@ -249,7 +255,8 @@
 						posSubtypes={data.posSubtypes}
 						returnTo={data.returnTo}
 						front={payment.processor ? data.fronts[payment.processor] : undefined}
-						confirming={payment.id === confirmingPaymentId}
+						confirming={payment.id === confirmingPaymentId &&
+							!(payment.method === 'polkadot-pay' && payment.awaitingConfirmation)}
 					>
 						<PaymentActions
 							{payment}

@@ -68,9 +68,8 @@ export type CheckPaymentResult =
 			status: 'pending';
 			/**
 			 * Observed, but not final: money the provider has seen and may still take back. The
-			 * poller stores only that it exists (`payment.awaitingConfirmation`), and the order page
-			 * tells the buyer it arrived and is being confirmed for bitcoin payments only. The order
-			 * does not settle on it.
+			 * poller stores only that it exists (`payment.awaitingConfirmation`). Bitcoin and
+			 * Polkadot Pay use it to show progress; the order does not settle on it.
 			 */
 			provisional?: { received: Price; reason?: string };
 			/**

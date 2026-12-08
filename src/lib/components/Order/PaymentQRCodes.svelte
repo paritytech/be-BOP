@@ -10,6 +10,7 @@
 
 	$: presentation = payment.presentation;
 	$: qrUrl = `${$page.url.pathname}/payment/${payment.id}/qrcode`;
+	$: polkadotPayInProgress = payment.method === 'polkadot-pay' && payment.awaitingConfirmation;
 	// The card QR is the one a shop can choose to hide on the terminal.
 	$: showQr = presentation?.kind === 'qr' && !(payment.method === 'card' && hideCreditCardQrCode);
 </script>
@@ -23,7 +24,7 @@
 </svelte:head>
 
 {#if payment.status === 'pending'}
-	{#if showQr}
+	{#if showQr && !polkadotPayInProgress}
 		{#if presentation?.qrLink}
 			<a href={presentation.qrLink}>
 				<img src={qrUrl} class="w-96 h-96" alt="QR code" />
@@ -51,6 +52,8 @@
 				<p class="text-green-600">
 					{t('order.awaitingConfirmationBitcoin', { count: payment.confirmationBlocksRequired })}
 				</p>
+			{:else if polkadotPayInProgress}
+				<p class="text-green-600" role="status">{t('order.paymentOnItsWay')}</p>
 			{:else}
 				<p>{t('order.payToComplete')}</p>
 				{#if payment.method === 'bitcoin'}

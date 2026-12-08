@@ -189,13 +189,22 @@ describe('Polkadot Pay', () => {
 		await expect(processor.createPayment(requestParams)).rejects.toThrow();
 	});
 
-	it.each(['pending', 'received', 'settling', 'confirming'])(
-		'never fulfills a %s request',
-		async (status) => {
-			responseBody = { ...settled, status };
-			await expect(processor.checkPayment(payment)).resolves.toEqual({ status: 'pending' });
-		}
-	);
+	it('keeps a checkout pending without progress until money is observed', async () => {
+		responseBody = pending;
+		await expect(processor.checkPayment(payment)).resolves.toEqual({ status: 'pending' });
+	});
+
+	it.each([
+		['received', 'on-its-way'],
+		['settling', 'on-its-way'],
+		['confirming', 'almost-done']
+	])('reports a %s request without fulfilling it', async (status, reason) => {
+		responseBody = { ...pending, status };
+		await expect(processor.checkPayment(payment)).resolves.toEqual({
+			status: 'pending',
+			provisional: { received: PRICE, reason }
+		});
+	});
 
 	it.each(['expired', 'canceled', 'failed'])('preserves a remote %s result', async (status) => {
 		responseBody = { ...pending, status };

@@ -233,10 +233,18 @@ export default definePaymentProcessor(declaration, {
 		requirePaymentAmount(checked, checkoutId, expected);
 		switch (checked.status) {
 			case 'pending':
+				return { status: 'pending' };
 			case 'received':
 			case 'settling':
+				return {
+					status: 'pending',
+					provisional: { received: payment.price, reason: 'on-its-way' }
+				};
 			case 'confirming':
-				return { status: 'pending' };
+				return {
+					status: 'pending',
+					provisional: { received: payment.price, reason: 'almost-done' }
+				};
 			case 'expired':
 			case 'canceled':
 			case 'failed':

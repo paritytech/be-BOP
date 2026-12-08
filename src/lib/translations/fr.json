@@ -2300,6 +2300,7 @@
 			"paypal": "Paypal",
 			"point-of-sale": "Point de vente",
 			"taler": "Taler",
+			"polkadot-pay": "Polkadot Pay",
 			"osb": "OSB (Carte bancaire)",
 			"unavailable": "Aucun mode de paiement disponible."
 		},
@@ -2704,6 +2705,7 @@
 			"paypal": "Payé avec : PayPal",
 			"point-of-sale": "Payé en magasin",
 			"taler": "Payé avec : Taler",
+			"polkadot-pay": "Payé avec : Polkadot Pay",
 			"osb": "Payé avec : carte bancaire OSB"
 		},
 		"paidWithSummary": {
@@ -2717,6 +2719,7 @@
 			"paypal": "Payé avec : PayPal",
 			"point-of-sale": "Payé en magasin",
 			"taler": "Payé avec : Taler",
+			"polkadot-pay": "Payé avec : Polkadot Pay",
 			"osb": "Payé avec : OSB"
 		},
 		"payToComplete": "Payez pour finaliser la commande.",

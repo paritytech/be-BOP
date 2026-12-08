@@ -1,4 +1,5 @@
-import { error, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, type RequestEvent } from '@sveltejs/kit';
+import { ZodError } from 'zod';
 import { runtimeConfig, type ConfigKey } from '$lib/server/runtime-config';
 import { paymentConfigActions } from '$lib/server/sdk/admin-config';
 import { getProcessor } from '$lib/server/sdk/pp';
@@ -67,7 +68,18 @@ function actionsFor(slug: string) {
 }
 
 export const actions = {
-	save: (event: RequestEvent) => actionsFor(event.params.pspSlug ?? '').save(event),
+	save: async (event: RequestEvent) => {
+		try {
+			await actionsFor(event.params.pspSlug ?? '').save(event);
+		} catch (err) {
+			if (!(err instanceof ZodError)) {
+				throw err;
+			}
+			return fail(400, {
+				saveError: err.issues[0]?.message ?? 'Check the payment settings and try again.'
+			});
+		}
+	},
 	delete: (event: RequestEvent) => actionsFor(event.params.pspSlug ?? '').delete(),
 	testConnection: (event: RequestEvent) =>
 		actionsFor(event.params.pspSlug ?? '').testConnection(event),

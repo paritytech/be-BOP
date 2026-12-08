@@ -26,6 +26,9 @@
 	{:else if fields && data.front?.settings}
 		<ConfigForm {fields} settings={data.front.settings} config={data.config} />
 	{/if}
+	{#if form?.saveError}
+		<p class="alert-error">{form.saveError}</p>
+	{/if}
 
 	<div class="flex justify-between">
 		<button class="btn btn-black" type="submit">{t('admin.action.save')}</button>

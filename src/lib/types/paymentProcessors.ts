@@ -31,6 +31,7 @@ const METHOD_RANK: Record<PaymentMethod, number> = {
 	'point-of-sale': 6,
 	free: 7,
 	'bank-transfer': 8,
+	'polkadot-pay': 10,
 	custom: 9
 };
 

@@ -16,6 +16,7 @@ export const ALL_PAYMENT_METHODS = [
 	'free',
 	'paypal',
 	'taler',
+	'polkadot-pay',
 	'osb',
 	'custom'
 ] as const;

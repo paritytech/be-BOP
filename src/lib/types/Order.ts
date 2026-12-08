@@ -477,6 +477,7 @@ export const PAYMENT_METHOD_EMOJI: Record<PaymentMethod, string> = {
 	bitcoin: '₿',
 	free: '🆓',
 	taler: '🅣',
+	'polkadot-pay': '🧾',
 	osb: '🇵🇫',
 	custom: '🧾'
 };

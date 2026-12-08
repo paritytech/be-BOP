@@ -36,6 +36,7 @@ const PENDING_PAYMENT_TEMPLATE = {
 	'bank-transfer': 'order.payment.pending.bank-transfer',
 	paypal: 'order.payment.pending.paypal',
 	taler: 'order.payment.pending.taler',
+	'polkadot-pay': null,
 	osb: 'order.payment.pending.osb',
 	custom: 'order.payment.pending.custom',
 	'point-of-sale': null,

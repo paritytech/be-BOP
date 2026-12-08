@@ -95,6 +95,9 @@ beforeEach(() => {
 	responseStatus = 200;
 	responseBody = pending;
 	runtimeConfig.polkadotPay = {
+		mode: 'payment-server',
+		network: '',
+		operatorMnemonic: '',
 		backendUrl,
 		backendApiKey: API_KEY
 	};
@@ -253,6 +256,7 @@ describe('Polkadot Pay', () => {
 	])('rejects unsafe backend URL %s', (url) => {
 		expect(
 			processor.configSchema.safeParse({
+				mode: 'payment-server',
 				backendUrl: url,
 				backendApiKey: API_KEY
 			}).success
@@ -260,17 +264,28 @@ describe('Polkadot Pay', () => {
 	});
 
 	it.each(['', '  ', 'two words', 'key\nvalue'])('rejects an invalid server key %j', (key) => {
-		expect(processor.configSchema.safeParse({ backendUrl, backendApiKey: key }).success).toBe(
-			false
-		);
+		expect(
+			processor.configSchema.safeParse({ mode: 'payment-server', backendUrl, backendApiKey: key })
+				.success
+		).toBe(false);
 	});
 
 	it('normalizes the server URL and key', () => {
 		expect(
 			processor.configSchema.safeParse({
+				mode: 'payment-server',
 				backendUrl: `${backendUrl}/`,
 				backendApiKey: ` ${API_KEY} `
 			})
 		).toMatchObject({ success: true, data: { backendUrl, backendApiKey: API_KEY } });
+	});
+
+	it('keeps previously saved Payment server settings active until the next explicit save', () => {
+		runtimeConfig.polkadotPay = { ...runtimeConfig.polkadotPay, mode: '' };
+		expect(processor.isEnabled()).toBe(true);
+		expect(processor.worker.configuration()).toBe(false);
+		expect(processor.configSchema.safeParse({ backendUrl, backendApiKey: API_KEY }).success).toBe(
+			false
+		);
 	});
 });

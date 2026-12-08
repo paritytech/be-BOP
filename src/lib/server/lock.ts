@@ -14,18 +14,27 @@ export class Lock {
 	instanceId = new ObjectId();
 
 	onAcquire?: () => void;
+	private readonly maintenance?: Promise<void>;
 
-	constructor(id: string, opts?: { doNotInitialize?: boolean }) {
+	constructor(
+		id: string,
+		opts?: { doNotInitialize?: boolean; beforeRelease?: () => Promise<void> }
+	) {
 		this.id = id;
 		this.instanceId = new ObjectId();
 
 		if (!opts?.doNotInitialize) {
-			this.maintain();
+			this.maintenance = this.maintain(opts?.beforeRelease);
 		}
 	}
 
 	destroy() {
 		this.destroyed = true;
+	}
+
+	async release() {
+		this.destroy();
+		await this.maintenance;
 	}
 
 	static async tryAcquire(id: string): Promise<Lock | null> {
@@ -102,7 +111,7 @@ export class Lock {
 		}
 	}
 
-	private async maintain() {
+	private async maintain(beforeRelease?: () => Promise<void>) {
 		if (NO_LOCK === 'true' || env.VITEST) {
 			return;
 		}
@@ -115,13 +124,13 @@ export class Lock {
 		this.ownsLock = false;
 		this.onAcquire = undefined;
 
-		collections.locks.deleteOne({ _id: this.id }).catch();
-		if (processClosed) {
-			collections.locks
-				.deleteMany({
-					ownerId: processId
-				})
-				.catch();
+		try {
+			await beforeRelease?.();
+		} finally {
+			// Never remove a lock that was taken over by a different instance.
+			await collections.locks
+				.deleteOne({ _id: this.id, ownerId: processId, instanceId: this.instanceId })
+				.catch(console.error);
 		}
 	}
 }

@@ -1,3 +1,16 @@
+import { env } from '$env/dynamic/private';
+import {
+	createPaymentEngine,
+	createSecretBox,
+	createSettlementChain,
+	createWsStatementSource,
+	deriveSettlementAddress,
+	PEOPLE_NETWORKS,
+	type PaymentEngine,
+	type PaymentStatus
+} from '@parity/polkadot-pay-engine';
+import { createMongoStore, ensureIndexes } from '@parity/polkadot-pay-store-mongodb';
+import { db } from '$lib/server/database';
 import { z } from 'zod';
 import { runtimeConfig } from '$lib/server/runtime-config';
 import {
@@ -6,7 +19,7 @@ import {
 	type CreatePaymentResult
 } from '$lib/server/sdk/pp';
 import type { OrderPayment, Price } from '$lib/types/Order';
-import declaration from './declaration';
+import declaration, { BUILT_IN_NETWORK } from './declaration';
 
 const REQUEST_TIMEOUT_MS = 3_000;
 const MIN_EXPIRY_SECONDS = 60;
@@ -32,29 +45,86 @@ const serverUrl = z
 	)
 	.transform((url) => url.href.replace(/\/+$/, ''));
 
-const configSchema = z.object({
-	backendUrl: serverUrl,
-	backendApiKey: z
-		.string()
-		.trim()
-		.regex(/^[!-~]+$/, 'Enter the payment server key.')
+const inactive = z
+	.string()
+	.trim()
+	.max(0, 'Use settings for only the selected payment mode.')
+	.default('');
+const operatorPhrase = z
+	.string()
+	.trim()
+	.transform((phrase) => phrase.replace(/\s+/g, ' '))
+	.refine((phrase) => {
+		try {
+			deriveSettlementAddress(phrase, '');
+			return true;
+		} catch {
+			return false;
+		}
+	}, 'Enter a valid operator recovery phrase.');
+
+const modeSchema = z.discriminatedUnion(
+	'mode',
+	[
+		z.object({
+			mode: z.literal('built-in'),
+			network: z.literal(BUILT_IN_NETWORK, {
+				errorMap: () => ({ message: 'Select an available payment network.' })
+			}),
+			operatorMnemonic: operatorPhrase,
+			backendUrl: inactive,
+			backendApiKey: inactive
+		}),
+		z.object({
+			mode: z.literal('payment-server'),
+			network: inactive,
+			operatorMnemonic: inactive,
+			backendUrl: serverUrl,
+			backendApiKey: z
+				.string()
+				.trim()
+				.regex(/^[!-~]+$/, 'Enter the payment server key.')
+		})
+	],
+	{
+		errorMap: (issue, ctx) => ({
+			message:
+				issue.code === 'invalid_union_discriminator'
+					? 'Choose either Built-in or Payment server.'
+					: ctx.defaultError
+		})
+	}
+);
+
+const MASTER_KEY_ERROR =
+	'Set POLKADOT_PAY_MASTER_KEY on the be-BOP server before using Built-in payments.';
+const masterKeyPattern = /^[0-9a-f]{64}$/i;
+const configSchema = modeSchema.superRefine(({ mode }, ctx) => {
+	if (mode === 'built-in' && !masterKeyPattern.test(env.POLKADOT_PAY_MASTER_KEY ?? '')) {
+		ctx.addIssue({ code: 'custom', message: MASTER_KEY_ERROR });
+	}
 });
 
 type Config = z.output<typeof configSchema>;
+type ServerConfig = Extract<Config, { mode: 'payment-server' }>;
+type BuiltInConfig = Extract<Config, { mode: 'built-in' }>;
 let configSource: unknown;
 let parsedConfig: z.SafeParseReturnType<unknown, Config> | undefined;
 
-function configuredServer() {
+function configuredMode() {
 	const source = runtimeConfig.polkadotPay;
 	if (source !== configSource) {
 		configSource = source;
-		parsedConfig = configSchema.safeParse(source);
+		// Existing Payment server installations predate the mode field; new saves require it.
+		parsedConfig = configSchema.safeParse(
+			!source.mode && source.backendUrl ? { ...source, mode: 'payment-server' } : source
+		);
 	}
 	return (parsedConfig ??= configSchema.safeParse(source));
 }
 
 function getConfig(): Config {
-	const parsed = configuredServer();
+	const parsed = configuredMode();
 	if (!parsed.success) {
 		throw parsed.error;
 	}
@@ -155,7 +225,7 @@ function chequeLink({ link, id, amount }: { link: string; id: string; amount: st
 }
 
 async function requestPayment(
-	{ backendUrl, backendApiKey }: Config,
+	{ backendUrl, backendApiKey }: ServerConfig,
 	request: PaymentRequest
 ): Promise<unknown> {
 	const url = `${backendUrl}/v1/payments`;
@@ -188,9 +258,104 @@ async function requestPayment(
 	return response.json();
 }
 
+let builtIn:
+	| { config: BuiltInConfig; engine: PaymentEngine; creating: Set<Promise<unknown>> }
+	| undefined;
+
+function localWorker(config: BuiltInConfig) {
+	if (!builtIn || builtIn.config !== config) {
+		throw new Error('Built-in payments are unavailable here. Try another payment method.');
+	}
+	return builtIn;
+}
+
+async function startBuiltInWorker() {
+	const config = getConfig();
+	if (config.mode !== 'built-in' || builtIn) {
+		throw new Error('Cannot start the Built-in payment worker.');
+	}
+	const masterKey = env.POLKADOT_PAY_MASTER_KEY;
+	if (!masterKey || !masterKeyPattern.test(masterKey)) {
+		throw new Error(MASTER_KEY_ERROR);
+	}
+	const { peopleRpcUrl, coinMaximumAge } = PEOPLE_NETWORKS[config.network];
+	await ensureIndexes(db);
+	const chain = createSettlementChain({
+		rpcUrl: peopleRpcUrl,
+		mnemonic: config.operatorMnemonic,
+		accountPath: '',
+		coinMaximumAge
+	});
+	const engine = createPaymentEngine({
+		network: config.network,
+		store: createMongoStore(db),
+		secrets: createSecretBox(Buffer.from(masterKey, 'hex')),
+		statements: createWsStatementSource({ url: peopleRpcUrl }),
+		chain
+	});
+	const unsubscribe = engine.onEvent(({ type, payment, at }) => {
+		console.info('[payments] Polkadot Pay', type, payment.id, new Date(at).toISOString());
+	});
+	const worker = { config, engine, creating: new Set<Promise<unknown>>() };
+	const stop = async () => {
+		builtIn = undefined;
+		await Promise.allSettled(worker.creating);
+		try {
+			await engine.stop();
+		} finally {
+			unsubscribe();
+			await chain.close();
+		}
+	};
+	try {
+		await engine.start();
+		builtIn = worker;
+	} catch (err) {
+		await stop();
+		throw err;
+	}
+	return stop;
+}
+
+function paymentResult(
+	status: PaymentStatus,
+	paid: number | null,
+	expected: number
+): CheckPaymentResult {
+	switch (status) {
+		case 'pending':
+		case 'received':
+		case 'settling':
+		case 'confirming':
+			return { status: 'pending' };
+		case 'expired':
+		case 'canceled':
+		case 'failed':
+			return { status };
+		case 'settled':
+			if (paid !== expected) {
+				throw new Error('Polkadot Pay settled a different amount than the checkout requires');
+			}
+			return { status: 'paid', received: { amount: paid / 100, currency: 'USD' } };
+	}
+}
+
 export default definePaymentProcessor(declaration, {
 	configSchema,
-	isEnabled: () => configuredServer().success,
+	isEnabled: () => configuredMode().success,
+	acceptsNewPayments: () => {
+		const config = configuredMode();
+		return (
+			config.success && (config.data.mode === 'payment-server' || builtIn?.config === config.data)
+		);
+	},
+	worker: {
+		configuration: () => {
+			const config = configuredMode();
+			return config.success && config.data.mode === 'built-in' && config.data;
+		},
+		start: startBuiltInWorker
+	},
 	settlementCurrency: () => 'USD',
 	presentation: {
 		kind: 'qr',
@@ -202,17 +367,41 @@ export default definePaymentProcessor(declaration, {
 		const amount = (expected / 100).toFixed(2);
 		const deadline = expiresAt?.getTime();
 		const expiresIn = expirySeconds(Date.now(), deadline);
-		const created = createdPaymentSchema.parse(
-			await requestPayment(getConfig(), { kind: 'create', paymentId, amount, expiresIn })
-		);
-		if (created.amount !== expected) {
-			throw new Error('Polkadot Pay returned a different checkout amount');
+		const config = getConfig();
+		let id: string;
+		let link: string;
+		let expires: number;
+		if (config.mode === 'built-in') {
+			const worker = localWorker(config);
+			const creating = worker.engine.createPayment({
+				amount,
+				expiresInSeconds: expiresIn,
+				idempotentId: paymentId,
+				displayName: runtimeConfig.brandName
+			});
+			worker.creating.add(creating);
+			try {
+				const created = await creating;
+				if (created.status !== 'pending' || cashMinorUnits.parse(created.amount) !== expected) {
+					throw new Error('Polkadot Pay did not return a pending request for the checkout amount');
+				}
+				({ id, deeplink: link, expiresAt: expires } = created);
+			} finally {
+				worker.creating.delete(creating);
+			}
+		} else {
+			const created = createdPaymentSchema.parse(
+				await requestPayment(config, { kind: 'create', paymentId, amount, expiresIn })
+			);
+			if (created.amount !== expected) {
+				throw new Error('Polkadot Pay returned a different checkout amount');
+			}
+			({
+				id,
+				qr: { deeplink: link }
+			} = created);
+			expires = Date.parse(created.expires_at);
 		}
-		const {
-			id,
-			qr: { deeplink: link }
-		} = created;
-		const expires = Date.parse(created.expires_at);
 		if (expires <= Date.now() || (deadline !== undefined && expires > deadline)) {
 			throw new Error('Polkadot Pay returned a request outside the checkout deadline');
 		}
@@ -228,34 +417,30 @@ export default definePaymentProcessor(declaration, {
 	): Promise<CheckPaymentResult> {
 		const checkoutId = paymentIdSchema.parse(payment.checkoutId);
 		const expected = quoteMinorUnits(payment.price);
-		const response = await requestPayment(getConfig(), { kind: 'check', checkoutId });
+		const config = getConfig();
+		if (config.mode === 'built-in') {
+			const checked = await localWorker(config).engine.getPayment(checkoutId);
+			if (!checked) {
+				throw new Error('Polkadot Pay request not found');
+			}
+			requirePaymentAmount(
+				{ id: checked.id, amount: cashMinorUnits.parse(checked.amount) },
+				checkoutId,
+				expected
+			);
+			return paymentResult(
+				checked.status,
+				checked.status === 'settled' ? cashMinorUnits.parse(checked.paidAmount) : null,
+				expected
+			);
+		}
+		const response = await requestPayment(config, { kind: 'check', checkoutId });
 		const checked = paymentSchema.parse(response);
 		requirePaymentAmount(checked, checkoutId, expected);
-		switch (checked.status) {
-			case 'pending':
-				return { status: 'pending' };
-			case 'received':
-			case 'settling':
-				return {
-					status: 'pending',
-					provisional: { received: payment.price, reason: 'on-its-way' }
-				};
-			case 'confirming':
-				return {
-					status: 'pending',
-					provisional: { received: payment.price, reason: 'almost-done' }
-				};
-			case 'expired':
-			case 'canceled':
-			case 'failed':
-				return { status: checked.status };
-			case 'settled': {
-				const paid = paidPaymentSchema.parse(response).paid.amount;
-				if (paid !== expected) {
-					throw new Error('Polkadot Pay settled a different amount than the checkout requires');
-				}
-				return { status: 'paid', received: { amount: paid / 100, currency: 'USD' } };
-			}
-		}
+		return paymentResult(
+			checked.status,
+			checked.status === 'settled' ? paidPaymentSchema.parse(response).paid.amount : null,
+			expected
+		);
 	}
 });

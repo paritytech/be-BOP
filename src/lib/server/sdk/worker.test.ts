@@ -12,12 +12,12 @@ describe('processor workers', () => {
 		expect(new Set(processors).size).toBe(processors.length);
 	});
 
-	it('declares a worker only where there is background work', async () => {
+	it('declares a worker only where there is background work', () => {
 		const withWorker = allProcessors()
 			.filter((pp) => pp.worker)
 			.map((pp) => pp.meta.processor);
 
-		expect(withWorker).toEqual(['bitcoin-nodeless']);
+		expect(withWorker).toEqual(['bitcoin-nodeless', 'polkadot-pay']);
 	});
 
 	it('returns a stop function that halts the loop', async () => {
@@ -47,7 +47,7 @@ describe('processor workers', () => {
 		const stop = await pp.worker.start();
 		await vi.waitFor(() => expect(ticks).toBeGreaterThan(1));
 
-		stop();
+		await stop();
 		const afterStop = ticks;
 		await new Promise((resolve) => globalThis.setTimeout(resolve, 10));
 

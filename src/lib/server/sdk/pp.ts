@@ -188,7 +188,9 @@ export interface PaymentProcessorDefinition {
 	 * from inside `checkPayment`. Resolves to a function that stops it.
 	 */
 	worker?: {
-		start(): Promise<() => void>;
+		start(): Promise<() => void | Promise<void>>;
+		/** False means idle; a changed configuration restarts the worker under the same lock. */
+		configuration?(): object | false;
 	};
 
 	/** `params.toPay` is already in `settlementCurrency()` — do not convert it again. */

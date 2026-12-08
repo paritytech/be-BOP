@@ -278,11 +278,11 @@ export async function storePicture(
 export async function deletePicture(pictureId: Picture['_id']) {
 	const res = await collections.pictures.findOneAndDelete({ _id: pictureId });
 
-	if (!res.value) {
+	if (!res) {
 		return;
 	}
 
-	for (const format of res.value.storage.formats) {
+	for (const format of res.storage.formats) {
 		await getS3Client()
 			.send(new DeleteObjectCommand({ Bucket: runtimeConfig.s3.bucket, Key: format.key }))
 			.catch(console.error);
@@ -292,7 +292,7 @@ export async function deletePicture(pictureId: Picture['_id']) {
 		.send(
 			new DeleteObjectCommand({
 				Bucket: runtimeConfig.s3.bucket,
-				Key: res.value.storage.original.key
+				Key: res.storage.original.key
 			})
 		)
 		.catch(console.error);

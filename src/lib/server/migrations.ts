@@ -496,10 +496,10 @@ export const migrations = [
 				{ _id: 'basket-top' },
 				{ session }
 			);
-			if (basketTop.value) {
+			if (basketTop) {
 				await collections.cmsPages.insertOne(
 					{
-						...basketTop.value,
+						...basketTop,
 						_id: 'cart-top'
 					},
 					{ session }
@@ -509,10 +509,10 @@ export const migrations = [
 				{ _id: 'basket-bottom' },
 				{ session }
 			);
-			if (basketBottom.value) {
+			if (basketBottom) {
 				await collections.cmsPages.insertOne(
 					{
-						...basketBottom.value,
+						...basketBottom,
 						_id: 'cart-bottom'
 					},
 					{ session }

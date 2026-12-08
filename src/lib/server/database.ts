@@ -270,7 +270,7 @@ export async function createIndexes() {
 					const indexes = await collection.indexes();
 
 					for (const existingIndex of indexes) {
-						if (JSON.stringify(existingIndex.key) === JSON.stringify(index)) {
+						if (existingIndex.name && JSON.stringify(existingIndex.key) === JSON.stringify(index)) {
 							if (
 								options?.expireAfterSeconds !== existingIndex.expireAfterSeconds ||
 								options?.unique !== existingIndex.unique ||
@@ -305,23 +305,6 @@ if (!building && !env.VITEST) {
 	});
 }
 
-export async function withTransaction<T extends WithSessionCallback>(
-	cb: T
-): Promise<Awaited<ReturnType<T>>> {
-	let ret: Awaited<ReturnType<T>>;
-	let done = false;
-
-	await client.withSession((session) =>
-		session.withTransaction(async () => {
-			ret = await cb(session);
-			done = true;
-		})
-	);
-
-	if (!done) {
-		throw new Error('Transaction not executed');
-	}
-
-	// @ts-expect-error ret is set
-	return ret;
+export function withTransaction<T>(cb: WithSessionCallback<T>): Promise<T> {
+	return client.withSession((session) => session.withTransaction(cb));
 }

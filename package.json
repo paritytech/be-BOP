@@ -66,6 +66,9 @@
 		"@fontsource/gloock": "^5.0.0",
 		"@fontsource/poppins": "^4.5.10",
 		"@microsoft/fetch-event-source": "^2.0.1",
+		"@parity/polkadot-pay": "file:vendor/polkadot-pay/polkadot-pay.tgz",
+		"@parity/polkadot-pay-engine": "file:vendor/polkadot-pay/polkadot-pay-engine.tgz",
+		"@parity/polkadot-pay-store-mongodb": "file:vendor/polkadot-pay/polkadot-pay-store-mongodb.tgz",
 		"@tinymce/tinymce-svelte": "^1.0.1",
 		"bcryptjs": "^2.4.3",
 		"bech32": "^2.0.0",
@@ -85,7 +88,7 @@
 		"layercake": "^8",
 		"marked": "^4.3.0",
 		"mime-types": "^2.1.35",
-		"mongodb": "^5.9.2",
+		"mongodb": "^6.22.0",
 		"nanoid": "^5.1.16",
 		"nodemailer": "^9.1.1",
 		"nostr-relaypool": "^0.6.28",
@@ -107,6 +110,8 @@
 			"svelte@5.57.0": "patches/svelte@5.57.0.patch"
 		},
 		"overrides": {
+			"@parity/polkadot-pay-engine>@parity/polkadot-pay": "file:vendor/polkadot-pay/polkadot-pay.tgz",
+			"@parity/polkadot-pay-store-mongodb>@parity/polkadot-pay-engine": "file:vendor/polkadot-pay/polkadot-pay-engine.tgz",
 			"sha.js": "^2.4.12",
 			"cipher-base": "^1.0.5",
 			"form-data@4": "^4.0.6",

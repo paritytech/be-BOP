@@ -26,22 +26,20 @@ export async function sendResetPasswordNotification(
 			throw error(400, 'User has no recovery email or npub');
 		}
 	}
-	const updatedUser = (
-		await collections.users.findOneAndUpdate(
-			{ _id: user._id },
-			{
-				$set: {
-					passwordReset: {
-						token: crypto.randomUUID(),
-						expiresAt: addMinutes(new Date(), 15)
-					}
+	const updatedUser = await collections.users.findOneAndUpdate(
+		{ _id: user._id },
+		{
+			$set: {
+				passwordReset: {
+					token: crypto.randomUUID(),
+					expiresAt: addMinutes(new Date(), 15)
 				}
-			},
-			{
-				returnDocument: 'after'
 			}
-		)
-	).value;
+		},
+		{
+			returnDocument: 'after'
+		}
+	);
 	if (!updatedUser) {
 		throw new Error('Problem updating user');
 	}

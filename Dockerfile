@@ -24,6 +24,7 @@ COPY --link --chown=1000 .npmrc .
 COPY --link --chown=1000 package.json .
 COPY --link --chown=1000 pnpm-lock.yaml .
 COPY --link --chown=1000 patches patches
+COPY --link --chown=1000 vendor/polkadot-pay vendor/polkadot-pay
 
 RUN pnpm install --frozen-lockfile
 

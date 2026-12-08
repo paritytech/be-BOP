@@ -149,7 +149,7 @@ export const actions = {
 			{ returnDocument: 'after' }
 		);
 
-		if (!order.value) {
+		if (!order) {
 			const existing = await collections.orders.findOne(
 				{ _id: params.id },
 				{ projection: { status: 1 } }
@@ -161,7 +161,7 @@ export const actions = {
 
 			throw error(400, `Order is ${existing.status}, only a pending order can be canceled`);
 		}
-		for (const item of order.value?.items) {
+		for (const item of order.items) {
 			if (item.freeProductSources?.length) {
 				for (const source of item.freeProductSources) {
 					await collections.paidSubscriptions.updateOne(

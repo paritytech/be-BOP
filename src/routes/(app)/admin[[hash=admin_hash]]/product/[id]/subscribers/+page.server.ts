@@ -77,11 +77,11 @@ async function generateBulkSubscriptionNumbers(count: number): Promise<number> {
 		{ upsert: true, returnDocument: 'after' }
 	);
 
-	if (!res.value) {
+	if (!res) {
 		throw new Error('Failed to increment subscription number');
 	}
 
-	return (res.value.data as number) - count + 1;
+	return (res.data as number) - count + 1;
 }
 
 // Create subscription objects

@@ -164,7 +164,7 @@ export async function reserveNodelessAddress(): Promise<{ index: number; address
 			{ _id: 'bitcoinNodeless', data: config },
 			{ $set: { 'data.derivationIndex': reserved.index + 1, updatedAt: new Date() } }
 		);
-		if (claimed.value) {
+		if (claimed) {
 			// Claims can resolve out of order; the change stream brings the rest of the config.
 			if (reserved.index + 1 > runtimeConfig.bitcoinNodeless.derivationIndex) {
 				runtimeConfig.bitcoinNodeless = {

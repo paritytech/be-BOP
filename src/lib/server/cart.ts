@@ -380,22 +380,20 @@ export async function addToCartInDb(
 	const validCart = cart;
 	await withTransaction(async (session) => {
 		// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-		cart = (
-			await collections.carts.findOneAndUpdate(
-				{ _id: validCart._id },
-				{
-					$set: {
-						items: validCart.items,
-						updatedAt: new Date()
-					},
-					$setOnInsert: {
-						createdAt: new Date(),
-						user: params.user
-					}
+		cart = (await collections.carts.findOneAndUpdate(
+			{ _id: validCart._id },
+			{
+				$set: {
+					items: validCart.items,
+					updatedAt: new Date()
 				},
-				{ upsert: true, returnDocument: 'after', session }
-			)
-		).value!;
+				$setOnInsert: {
+					createdAt: new Date(),
+					user: params.user
+				}
+			},
+			{ upsert: true, returnDocument: 'after', session }
+		))!;
 
 		for (const item of cart.items) {
 			await refreshAvailableStockInDb(item.productId, session);

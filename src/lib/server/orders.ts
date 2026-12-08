@@ -126,11 +126,11 @@ async function generateOrderNumber(session?: ClientSession): Promise<number> {
 		{ upsert: true, returnDocument: 'after', session }
 	);
 
-	if (!res.value) {
+	if (!res) {
 		throw new Error('Failed to increment order number');
 	}
 
-	return res.value.data as number;
+	return res.data as number;
 }
 
 export function isOrderFullyPaid(order: Order, opts?: { includePendingOrders?: boolean }): boolean {
@@ -278,11 +278,11 @@ export async function onOrderPayment(
 			{ session, returnDocument: 'after' }
 		);
 
-		if (!ret.value) {
+		if (!ret) {
 			throw new Error('Failed to update order');
 		}
 
-		order = ret.value;
+		order = ret;
 		if (order.status === 'paid') {
 			// Claim the transition before issuing anything: free payments reach here twice by
 			// design, and two split payments can each cover the full total and both be confirmed.
@@ -293,8 +293,8 @@ export async function onOrderPayment(
 				{ returnDocument: 'after', session }
 			);
 
-			if (claimed.value) {
-				order = claimed.value;
+			if (claimed) {
+				order = claimed;
 				await updateAfterOrderPaid(order, session);
 			}
 		}
@@ -347,7 +347,7 @@ export async function onOrderPayment(
 			}
 		}
 
-		return ret.value;
+		return ret;
 	};
 	const updated = params?.providedSession
 		? await fn(params.providedSession)
@@ -412,11 +412,9 @@ export async function onOrderPaymentFailed(
 		{ returnDocument: 'after', session: opts?.session }
 	);
 	if (
-		ret.value &&
-		order.status !== ret.value.status &&
-		(ret.value.status === 'canceled' ||
-			ret.value.status === 'expired' ||
-			ret.value.status === 'failed')
+		ret &&
+		order.status !== ret.status &&
+		(ret.status === 'canceled' || ret.status === 'expired' || ret.status === 'failed')
 	) {
 		for (const item of order.items) {
 			if (item.freeProductSources?.length) {
@@ -438,14 +436,12 @@ export async function onOrderPaymentFailed(
 			}
 		}
 	}
-	if (!ret.value) {
+	if (!ret) {
 		throw error(409, 'Payment is no longer pending');
 	}
 	if (
-		order.status !== ret.value.status &&
-		(ret.value.status === 'canceled' ||
-			ret.value.status === 'expired' ||
-			ret.value.status === 'failed')
+		order.status !== ret.status &&
+		(ret.status === 'canceled' || ret.status === 'expired' || ret.status === 'failed')
 	) {
 		await collections.scheduleEvents.updateMany(
 			{
@@ -460,8 +456,8 @@ export async function onOrderPaymentFailed(
 	}
 	if (
 		runtimeConfig.dataCleanup.onOrderExpireOrCancel &&
-		order.status !== ret.value.status &&
-		(ret.value.status === 'canceled' || ret.value.status === 'expired')
+		order.status !== ret.status &&
+		(ret.status === 'canceled' || ret.status === 'expired')
 	) {
 		try {
 			await anonymizeOrderData(order._id);
@@ -469,7 +465,7 @@ export async function onOrderPaymentFailed(
 			console.error('Failed to anonymize order data:', order._id, err);
 		}
 	}
-	order = ret.value;
+	order = ret;
 
 	return order;
 }
@@ -2559,7 +2555,7 @@ export async function updateAfterOrderPaid(order: Order, session: ClientSession)
 			{ session, returnDocument: 'before' }
 		);
 
-		const beforeTotal = result.value?.stock?.total ?? null;
+		const beforeTotal = result?.stock?.total ?? null;
 
 		await logAccountingEvent(
 			{

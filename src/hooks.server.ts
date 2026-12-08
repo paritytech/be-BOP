@@ -213,19 +213,17 @@ const handleGlobal: Handle = async ({ event, resolve }) => {
 	const secretSessionId = token || crypto.randomUUID();
 	event.locals.sessionId = await sha256(secretSessionId);
 	refreshSessionCookie(event.cookies, secretSessionId);
-	const session = (
-		await collections.sessions.findOneAndUpdate(
-			{
-				sessionId: event.locals.sessionId
-			},
-			{
-				$set: {
-					updatedAt: new Date(),
-					expiresAt: addYears(new Date(), 1)
-				}
+	const session = await collections.sessions.findOneAndUpdate(
+		{
+			sessionId: event.locals.sessionId
+		},
+		{
+			$set: {
+				updatedAt: new Date(),
+				expiresAt: addYears(new Date(), 1)
 			}
-		)
-	).value;
+		}
+	);
 	if (session) {
 		if (session.userId) {
 			const user = await collections.users.findOne({

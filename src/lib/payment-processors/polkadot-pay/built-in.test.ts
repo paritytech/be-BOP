@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '$lib/server/database';
 import { runtimeConfig } from '$lib/server/runtime-config';
+import type { CheckPaymentResult } from '$lib/server/sdk/pp';
 import { BUILT_IN_NETWORK } from './declaration';
 import processor from './processor.server';
 
@@ -123,23 +124,25 @@ describe('Built-in Polkadot Pay', () => {
 		const store = createMongoStore(db);
 		const payment = { checkoutId, price };
 		const cases = [
-			['received', 'pending'],
-			['settling', 'pending'],
-			['confirming', 'pending'],
-			['expired', 'expired'],
-			['canceled', 'canceled'],
-			['failed', 'failed'],
-			['settled', 'paid']
-		] as const satisfies ReadonlyArray<readonly [PaymentStatus, string]>;
+			['pending', { status: 'pending' }],
+			['received', { status: 'pending', provisional: { received: price, reason: 'on-its-way' } }],
+			['settling', { status: 'pending', provisional: { received: price, reason: 'on-its-way' } }],
+			[
+				'confirming',
+				{ status: 'pending', provisional: { received: price, reason: 'almost-done' } }
+			],
+			['expired', { status: 'expired' }],
+			['canceled', { status: 'canceled' }],
+			['failed', { status: 'failed' }],
+			['settled', { status: 'paid', received: price }]
+		] as const satisfies ReadonlyArray<readonly [PaymentStatus, CheckPaymentResult]>;
 		for (const [status, expected] of cases) {
 			const record = await store.get(checkoutId);
 			if (!record) {
 				throw new Error('Missing staged payment');
 			}
 			await store.replaceIfVersion({ ...record, status, paidAmount: '1.00' }, record.version);
-			await expect(processor.checkPayment(payment)).resolves.toEqual(
-				expected === 'paid' ? { status: 'paid', received: price } : { status: expected }
-			);
+			await expect(processor.checkPayment(payment)).resolves.toEqual(expected);
 		}
 		const settled = await store.get(checkoutId);
 		if (!settled) {

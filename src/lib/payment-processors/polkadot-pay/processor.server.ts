@@ -320,14 +320,22 @@ async function startBuiltInWorker() {
 function paymentResult(
 	status: PaymentStatus,
 	paid: number | null,
-	expected: number
+	expected: number,
+	price: Price
 ): CheckPaymentResult {
 	switch (status) {
 		case 'pending':
+			return { status: 'pending' };
 		case 'received':
 		case 'settling':
 		case 'confirming':
-			return { status: 'pending' };
+			return {
+				status: 'pending',
+				provisional: {
+					received: price,
+					reason: status === 'confirming' ? 'almost-done' : 'on-its-way'
+				}
+			};
 		case 'expired':
 		case 'canceled':
 		case 'failed':
@@ -431,7 +439,8 @@ export default definePaymentProcessor(declaration, {
 			return paymentResult(
 				checked.status,
 				checked.status === 'settled' ? cashMinorUnits.parse(checked.paidAmount) : null,
-				expected
+				expected,
+				payment.price
 			);
 		}
 		const response = await requestPayment(config, { kind: 'check', checkoutId });
@@ -440,7 +449,8 @@ export default definePaymentProcessor(declaration, {
 		return paymentResult(
 			checked.status,
 			checked.status === 'settled' ? paidPaymentSchema.parse(response).paid.amount : null,
-			expected
+			expected,
+			payment.price
 		);
 	}
 });

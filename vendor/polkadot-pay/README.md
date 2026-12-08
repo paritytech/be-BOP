@@ -2,9 +2,10 @@
 
 Prototype for test networks only. The tarballs come from
 [`paritytech/polkadot-pay-server-community`](https://github.com/paritytech/polkadot-pay-server-community),
-`proto/pay-engine` at `b22c24522104a811ef7830508be0c4598dc6a59d` plus the MongoDB
-store (`local/mongo-store` at `29fa3d9044f9767d2e93bcd3abad8730f3044a02`). They
-are licensed under GPL-3.0-or-later; see `LICENSE`.
+`main` at `3a5da80c43c3369a79d9f4ee17e746c22e14a0c8`, with the MongoDB
+store on `local/mongo-store` at `7fdf19116d6fd41c0aff1b40f84bed2ca67d6948`
+(store commit `d6c424c350a879c78fbaf4ed681cb3c783a2fafa`). They are licensed
+under GPL-3.0-or-later; see `LICENSE`.
 
 To regenerate, use Bun 1.4.5. Set `vendor` to the absolute path of this directory,
 then run the following from `modules/` in the source checkout at that commit:
@@ -41,3 +42,6 @@ choose **Built-in**, select **Paseo Next V2**, and enter the test operator
 recovery phrase. Let pending payments finish before changing mode or operator;
 retain the key and database across restarts. Allow up to 90 seconds for graceful
 worker shutdown when configuring the process supervisor.
+
+A payment is not marked paid while it is confirming. The engine resumes it
+after restart and be-BOP marks the order paid once settlement is final.

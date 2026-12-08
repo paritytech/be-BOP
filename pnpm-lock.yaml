@@ -6316,7 +6316,7 @@ packages:
     dev: false
 
   file:vendor/polkadot-pay/polkadot-pay-engine.tgz(esbuild@0.28.2):
-    resolution: {integrity: sha512-Dw+C8FgXl9lHGNf96nC/RysfpFC81NBJMn07V57hgbun0+8V+cVY/072ZXPn5dTe/qpM8Ur1EfEsnI4NI36mPg==, tarball: file:vendor/polkadot-pay/polkadot-pay-engine.tgz}
+    resolution: {integrity: sha512-eSlFlCsRqcxHavZQTWrXtJOlJv1e63qXB+wLTpgR080dyWUy/0Cs3GL3eyRnqaRs4+yon/kHII/wAWNyG7fe7w==, tarball: file:vendor/polkadot-pay/polkadot-pay-engine.tgz}
     id: file:vendor/polkadot-pay/polkadot-pay-engine.tgz
     name: '@parity/polkadot-pay-engine'
     version: 0.0.1
